@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gem's Email Assistant</title>
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="msal-browser.min.js"></script>
+  <script src="assistant-api.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -169,9 +171,6 @@
 </div>
 
 <script>
-// Secure API endpoint - calls Azure Function which handles API key securely
-const API_ENDPOINT = 'https://ecc-api-1379.azurewebsites.net/api/anthropic';
-
 const GEM_SYSTEM_PROMPT = `You are drafting reply emails for Gemma Duff, Head of Customer Team at East Coast Canning & Printing (ECCP) in Australia.
 
 ABOUT GEMMA & ECCP:
@@ -360,28 +359,16 @@ Email content:
 ${currentEmail.body.substring(0, 2000)}`;
 
   try {
-    // Call secure Azure Function (no API key needed in browser)
-    const response = await fetch(API_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        model: 'claude-haiku-4-5-20251001',
-        max_tokens: 600,
-        system: GEM_SYSTEM_PROMPT,
-        messages: [{ role: 'user', content: userPrompt }]
-      })
+    // Signs in with the user's ECC account. The server sets the model and answer size.
+    const { data, route } = await askAssistant({
+      system: GEM_SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: userPrompt }]
     });
-
-    const data = await response.json();
-
-    if (data.error) throw new Error(data.error.message || JSON.stringify(data.error));
 
     const draft = data.content?.find(b => b.type === 'text')?.text || '';
     document.getElementById('draftText').value = draft.trim();
     draftBox.style.display = 'block';
-    status.textContent = 'Draft ready — review and edit before sending.';
+    status.textContent = `Draft ready (${route} route). Review and edit before sending.`;
     btn.textContent = '✦ Generate Draft Reply';
     btn.disabled = false;
 
