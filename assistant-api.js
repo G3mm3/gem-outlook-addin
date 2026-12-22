@@ -2,8 +2,6 @@
 const ASSISTANT_CLIENT_ID = '973c1011-84a1-4065-ad92-c5d68b7adbd9';
 const ASSISTANT_TENANT_ID = '7c7620a7-3457-48e7-80d9-24300c4b1b28';
 const ASSISTANT_URL = 'https://eccp-email-assistant-fn.azurewebsites.net/api/draft';
-// TRIAL ONLY: removed in Task 6, once Gem's drafts are proven on the new address.
-const OLD_URL = 'https://ecc-api-1379.azurewebsites.net/api/anthropic';
 
 let assistantSignIn = null;
 
@@ -41,11 +39,6 @@ async function post(url, payload, headers = {}) {
 }
 
 async function askAssistant(payload) {
-  try {
-    const token = await getAssistantToken();
-    return { data: await post(ASSISTANT_URL, payload, { Authorization: `Bearer ${token}` }), route: 'new' };
-  } catch (err) {
-    console.warn('New assistant address failed, using the old one:', err.message);
-    return { data: await post(OLD_URL, payload), route: 'old' };
-  }
+  const token = await getAssistantToken();
+  return post(ASSISTANT_URL, payload, { Authorization: `Bearer ${token}` });
 }

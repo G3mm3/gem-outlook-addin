@@ -360,7 +360,7 @@ ${currentEmail.body.substring(0, 2000)}`;
 
   try {
     // Signs in with the user's ECC account. The server sets the model and answer size.
-    const { data, route } = await askAssistant({
+    const data = await askAssistant({
       system: GEM_SYSTEM_PROMPT,
       messages: [{ role: 'user', content: userPrompt }]
     });
@@ -368,7 +368,7 @@ ${currentEmail.body.substring(0, 2000)}`;
     const draft = data.content?.find(b => b.type === 'text')?.text || '';
     document.getElementById('draftText').value = draft.trim();
     draftBox.style.display = 'block';
-    status.textContent = `Draft ready (${route} route). Review and edit before sending.`;
+    status.textContent = 'Draft ready. Review and edit before sending.';
     btn.textContent = '✦ Generate Draft Reply';
     btn.disabled = false;
 
