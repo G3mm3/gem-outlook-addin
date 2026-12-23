@@ -9,32 +9,49 @@ async function getAssistantToken() {
   if (!Office.context.requirements.isSetSupported('NestedAppAuth', '1.1')) {
     throw new Error('This version of Outlook is too old for the assistant. Update Outlook, then try again.');
   }
-  if (!assistantSignIn) {
-    assistantSignIn = await msal.createNestablePublicClientApplication({
-      auth: {
-        clientId: ASSISTANT_CLIENT_ID,
-        authority: `https://login.microsoftonline.com/${ASSISTANT_TENANT_ID}`,
-      },
-      cache: { cacheLocation: 'localStorage' },
-    });
-  }
-  const request = { scopes: [`api://${ASSISTANT_CLIENT_ID}/access_as_user`] };
   try {
-    return (await assistantSignIn.acquireTokenSilent(request)).accessToken;
+    if (!assistantSignIn) {
+      assistantSignIn = await msal.createNestablePublicClientApplication({
+        auth: {
+          clientId: ASSISTANT_CLIENT_ID,
+          authority: `https://login.microsoftonline.com/${ASSISTANT_TENANT_ID}`,
+        },
+        cache: { cacheLocation: 'localStorage' },
+      });
+    }
+    const request = { scopes: [`api://${ASSISTANT_CLIENT_ID}/access_as_user`] };
+    try {
+      return (await assistantSignIn.acquireTokenSilent(request)).accessToken;
+    } catch (err) {
+      if (!(err instanceof msal.InteractionRequiredAuthError)) throw err;
+      return (await assistantSignIn.acquireTokenPopup(request)).accessToken;
+    }
   } catch (err) {
-    if (!(err instanceof msal.InteractionRequiredAuthError)) throw err;
-    return (await assistantSignIn.acquireTokenPopup(request)).accessToken;
+    const code = err.errorCode || err.name;
+    if (/^user_cancel/.test(code)) throw new Error('The Microsoft sign-in was closed. Try again, and finish signing in.');
+    throw new Error(`Could not sign you in to ECC. Check your internet connection and try again. If it keeps happening, send Harry this code: (${code})`);
   }
 }
 
 async function post(url, payload, headers = {}) {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(payload),
-  });
-  const data = await response.json();
+  let response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    throw new Error('Could not reach the assistant. Check your internet connection, then try again.');
+  }
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error('The assistant is not available right now. Try again in a minute.');
+  }
   if (!response.ok || data.error) throw new Error(data.error?.message || 'Something went wrong. Please try again.');
+  if (!data.content?.some((block) => block.text?.trim())) throw new Error('The AI did not return a draft. Try again.');
   return data;
 }
 
